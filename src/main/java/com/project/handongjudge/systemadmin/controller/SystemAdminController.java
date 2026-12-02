@@ -17,7 +17,6 @@ import java.util.Map;
 @RequestMapping("/api/admin/system-admin")
 @RequiredArgsConstructor
 @Slf4j
-@CrossOrigin(origins = {"${FRONTEND_URL:http://localhost:3000}"})
 public class SystemAdminController {
 
     private final SystemAdminService systemAdminService;
