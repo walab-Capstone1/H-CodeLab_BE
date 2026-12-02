@@ -37,13 +37,15 @@ public class SystemNoticeService {
             throw new IllegalArgumentException("시스템 전체 공지사항을 작성할 권한이 없습니다");
         }
 
+        validateNoticeInput(requestDto);
+
         // 공지사항 생성
         SystemNotice notice = SystemNotice.builder()
-                .title(requestDto.getTitle())
-                .content(requestDto.getContent())
+                .title(requestDto.getTitle().trim())
+                .content(requestDto.getContent().trim())
                 .priority(requestDto.getPriority() != null ? requestDto.getPriority() : 0)
                 .isNew(true)
-                .active(true)
+                .active(requestDto.getActive() != null ? requestDto.getActive() : true)
                 .createdBy(user)
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -101,11 +103,16 @@ public class SystemNoticeService {
             throw new IllegalArgumentException("시스템 전체 공지사항을 수정할 권한이 없습니다");
         }
 
+        validateNoticeInput(requestDto);
+
         // 공지사항 수정
-        notice.setTitle(requestDto.getTitle());
-        notice.setContent(requestDto.getContent());
+        notice.setTitle(requestDto.getTitle().trim());
+        notice.setContent(requestDto.getContent().trim());
         if (requestDto.getPriority() != null) {
             notice.setPriority(requestDto.getPriority());
+        }
+        if (requestDto.getActive() != null) {
+            notice.setActive(requestDto.getActive());
         }
         notice.setUpdatedAt(LocalDateTime.now());
 
@@ -151,12 +158,25 @@ public class SystemNoticeService {
             throw new IllegalArgumentException("시스템 전체 공지사항을 수정할 권한이 없습니다");
         }
 
+        if (active == null) {
+            throw new IllegalArgumentException("활성화 상태(active)가 필요합니다");
+        }
+
         notice.setActive(active);
         notice.setUpdatedAt(LocalDateTime.now());
         SystemNotice updatedNotice = systemNoticeRepository.save(notice);
         log.info("시스템 전체 공지사항 활성화 상태 변경 - ID: {}, active: {}", updatedNotice.getId(), active);
 
         return convertToResponse(updatedNotice);
+    }
+
+    private void validateNoticeInput(SystemNoticeRequestDto requestDto) {
+        if (requestDto == null || requestDto.getTitle() == null || requestDto.getTitle().trim().isEmpty()) {
+            throw new IllegalArgumentException("공지사항 제목을 입력해주세요");
+        }
+        if (requestDto.getContent() == null || requestDto.getContent().trim().isEmpty()) {
+            throw new IllegalArgumentException("공지사항 내용을 입력해주세요");
+        }
     }
 
     private SystemNoticeResponseDto convertToResponse(SystemNotice notice) {

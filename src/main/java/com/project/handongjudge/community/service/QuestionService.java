@@ -18,13 +18,9 @@ import com.project.handongjudge.user.entity.User;
 import com.project.handongjudge.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -98,36 +94,25 @@ public class QuestionService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException("사용자를 찾을 수 없습니다"));
 
+        boolean instructor = isInstructor(user, section);
         Page<Question> questions;
 
         if (status != null && !status.isEmpty()) {
             Question.QuestionStatus questionStatus = Question.QuestionStatus.valueOf(status.toUpperCase());
-            questions = questionRepository.findBySectionAndStatusOrderByIsPinnedDescCreatedAtDesc(
-                    section, questionStatus, pageable);
+            questions = instructor
+                    ? questionRepository.findBySectionAndStatusOrderByIsPinnedDescCreatedAtDesc(
+                            section, questionStatus, pageable)
+                    : questionRepository.findVisibleBySectionAndStatus(
+                            section, questionStatus, userId, pageable);
         } else {
-            questions = questionRepository.findBySectionOrderByIsPinnedDescCreatedAtDesc(
-                    section, pageable);
+            questions = instructor
+                    ? questionRepository.findBySectionOrderByIsPinnedDescCreatedAtDesc(
+                            section, pageable)
+                    : questionRepository.findVisibleBySection(
+                            section, userId, pageable);
         }
 
-        // 비공개 질문 필터링 (교수가 아닌 경우)
-        Page<QuestionListDto> result = questions.map(q -> toQuestionListDto(q, user, section));
-        
-        if (!isInstructor(user, section)) {
-            // 비공개 질문 필터링: 작성자 본인 또는 교수만 볼 수 있음
-            List<QuestionListDto> filteredContent = result.getContent().stream()
-                    .filter(q -> {
-                        // 공개 글이거나, 작성자 본인인 경우만 표시
-                        if (Boolean.TRUE.equals(q.getIsPublic())) return true;
-                        // 비공개 글은 작성자만 볼 수 있음
-                        Question originalQuestion = questionRepository.findById(q.getId()).orElse(null);
-                        return originalQuestion != null && originalQuestion.getAuthor().getId().equals(userId);
-                    })
-                    .collect(Collectors.toList());
-            
-            return new PageImpl<>(filteredContent, pageable, filteredContent.size());
-        }
-
-        return result;
+        return questions.map(q -> toQuestionListDto(q, user, instructor));
     }
 
     /**
@@ -268,35 +253,20 @@ public class QuestionService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException("사용자를 찾을 수 없습니다"));
 
-        Page<Question> questions = questionRepository.searchByKeyword(section, keyword, pageable);
+        boolean instructor = isInstructor(user, section);
+        Page<Question> questions = instructor
+                ? questionRepository.searchByKeyword(section, keyword, pageable)
+                : questionRepository.searchVisibleByKeyword(section, userId, keyword, pageable);
 
-        // 비공개 질문 필터링
-        Page<QuestionListDto> result = questions.map(q -> toQuestionListDto(q, user, section));
-
-        if (!isInstructor(user, section)) {
-            // 비공개 질문 필터링: 작성자 본인 또는 교수만 볼 수 있음
-            List<QuestionListDto> filteredContent = result.getContent().stream()
-                    .filter(q -> {
-                        // 공개 글이거나, 작성자 본인인 경우만 표시
-                        if (Boolean.TRUE.equals(q.getIsPublic())) return true;
-                        // 비공개 글은 작성자만 볼 수 있음
-                        Question originalQuestion = questionRepository.findById(q.getId()).orElse(null);
-                        return originalQuestion != null && originalQuestion.getAuthor().getId().equals(userId);
-                    })
-                    .collect(Collectors.toList());
-            
-            return new PageImpl<>(filteredContent, pageable, filteredContent.size());
-        }
-
-        return result;
+        return questions.map(q -> toQuestionListDto(q, user, instructor));
     }
 
     // ========== Helper Methods ==========
 
-    private QuestionListDto toQuestionListDto(Question question, User viewer, Section section) {
+    private QuestionListDto toQuestionListDto(Question question, User viewer, boolean instructor) {
         QuestionListDto dto = QuestionListDto.fromEntity(question);
         dto.setIsAuthor(question.getAuthor().getId().equals(viewer.getId()));
-        if (isInstructor(viewer, section)) {
+        if (instructor) {
             dto.setAuthorRealNameForStaff(question.getAuthor().getName());
             dto.setAuthorId(question.getAuthor().getId());
         } else if (!Boolean.TRUE.equals(question.getIsAnonymous())) {

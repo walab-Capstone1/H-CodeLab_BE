@@ -20,9 +20,26 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     // 섹션별 질문 목록 조회 (페이징)
     Page<Question> findBySectionOrderByIsPinnedDescCreatedAtDesc(Section section, Pageable pageable);
 
+    // 섹션별 질문 목록 조회 (학생용: 공개 글 또는 본인 작성 글)
+    @Query("SELECT q FROM Question q WHERE q.section = :section AND " +
+           "(q.isPublic = true OR q.author.id = :userId) " +
+           "ORDER BY q.isPinned DESC, q.createdAt DESC")
+    Page<Question> findVisibleBySection(@Param("section") Section section,
+                                        @Param("userId") Long userId,
+                                        Pageable pageable);
+
     // 섹션별 + 상태별 질문 목록 조회
     Page<Question> findBySectionAndStatusOrderByIsPinnedDescCreatedAtDesc(
             Section section, Question.QuestionStatus status, Pageable pageable);
+
+    // 섹션별 + 상태별 질문 목록 조회 (학생용: 공개 글 또는 본인 작성 글)
+    @Query("SELECT q FROM Question q WHERE q.section = :section AND q.status = :status AND " +
+           "(q.isPublic = true OR q.author.id = :userId) " +
+           "ORDER BY q.isPinned DESC, q.createdAt DESC")
+    Page<Question> findVisibleBySectionAndStatus(@Param("section") Section section,
+                                                 @Param("status") Question.QuestionStatus status,
+                                                 @Param("userId") Long userId,
+                                                 Pageable pageable);
 
     // 섹션별 + 공개 여부 질문 목록 조회
     Page<Question> findBySectionAndIsPublicOrderByIsPinnedDescCreatedAtDesc(
@@ -54,6 +71,17 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     Page<Question> searchByKeyword(@Param("section") Section section, 
                                     @Param("keyword") String keyword, 
                                     Pageable pageable);
+
+    // 검색 기능 (학생용: 공개 글 또는 본인 작성 글)
+    @Query("SELECT q FROM Question q WHERE q.section = :section AND " +
+           "(q.isPublic = true OR q.author.id = :userId) AND " +
+           "(LOWER(q.title) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
+           "LOWER(q.content) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
+           "ORDER BY q.isPinned DESC, q.createdAt DESC")
+    Page<Question> searchVisibleByKeyword(@Param("section") Section section,
+                                          @Param("userId") Long userId,
+                                          @Param("keyword") String keyword,
+                                          Pageable pageable);
 
     // ID와 섹션으로 질문 조회 (권한 검증용)
     Optional<Question> findByIdAndSection(Long id, Section section);
