@@ -1,6 +1,8 @@
 package com.project.handongjudge.systemadmin.service;
 
 import com.project.handongjudge.assignment.repository.AssignmentRepository;
+import com.project.handongjudge.notice.repository.SystemGuideRepository;
+import com.project.handongjudge.notice.repository.SystemNoticeRepository;
 import com.project.handongjudge.problem.repository.ProblemRepository;
 import com.project.handongjudge.section.repository.SectionRepository;
 import com.project.handongjudge.submission.entity.Submission;
@@ -33,6 +35,8 @@ public class SystemAdminService {
     private final ProblemRepository problemRepository;
     private final EnrollmentRepository enrollmentRepository;
     private final SubmissionRepository submissionRepository;
+    private final SystemNoticeRepository systemNoticeRepository;
+    private final SystemGuideRepository systemGuideRepository;
 
     /**
      * 시스템 관리자 대시보드 통계 조회
@@ -61,11 +65,11 @@ public class SystemAdminService {
             stats.put("totalProblems", totalProblems);
             log.debug("전체 문제 수: {}", totalProblems);
             
-            // 시스템 공지사항 수 (아직 구현되지 않았으므로 0)
-            stats.put("totalSystemNotices", 0L);
-            
-            // 시스템 이용안내 수 (아직 구현되지 않았으므로 0)
-            stats.put("totalSystemGuides", 0L);
+            // 시스템 공지사항 수
+            stats.put("totalSystemNotices", systemNoticeRepository.count());
+
+            // 시스템 이용안내 수
+            stats.put("totalSystemGuides", systemGuideRepository.count());
             
             log.info("시스템 관리자 통계 조회 완료 - 사용자: {}, 수업: {}, 과제: {}, 문제: {}", 
                     totalUsers, totalSections, totalAssignments, totalProblems);
